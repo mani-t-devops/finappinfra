@@ -11,4 +11,4 @@ db_instance_class      = "db.t4g.micro"
 db_deletion_protection = true # deleting prod's database needs a reviewed PR first
 db_backup_days         = 7
 api_allowed_cidrs      = ["3.19.126.72/32", "223.178.85.13/32"]
-admin_role_arn         = "arn:aws:iam::371818807296:user/your-name"
+admin_role_arn         = "arn:aws:iam::371818807296:user/mani"
