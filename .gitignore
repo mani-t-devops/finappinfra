@@ -5,3 +5,5 @@ tfplan
 *.tfplan
 plan.txt
 crash.log
+.DS_Store
+app/api/finapp
