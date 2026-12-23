@@ -1,14 +1,14 @@
-variable "name"               { type = string }
-variable "vpc_id"             { type = string }
-variable "subnet_ids"         { type = list(string) }
+variable "name" { type = string }
+variable "vpc_id" { type = string }
+variable "subnet_ids" { type = list(string) }
 variable "kubernetes_version" { type = string }
-variable "instance_type"      { type = string }
-variable "capacity_type"      { type = string }   # ON_DEMAND or SPOT
-variable "min_size"           { type = number }
-variable "desired_size"       { type = number }
-variable "max_size"           { type = number }
-variable "api_allowed_cidrs"  { type = list(string) }
-variable "admin_role_arn"     { type = string }
+variable "instance_type" { type = string }
+variable "capacity_type" { type = string } # ON_DEMAND or SPOT
+variable "min_size" { type = number }
+variable "desired_size" { type = number }
+variable "max_size" { type = number }
+variable "api_allowed_cidrs" { type = list(string) }
+variable "admin_role_arn" { type = string }
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
@@ -18,7 +18,7 @@ module "eks" {
   kubernetes_version           = var.kubernetes_version
   endpoint_public_access       = true
   endpoint_public_access_cidrs = var.api_allowed_cidrs
-  enable_irsa                  = true    # creates this cluster's IAM OIDC provider
+  enable_irsa                  = true # creates this cluster's IAM OIDC provider
 
   enable_cluster_creator_admin_permissions = true
   access_entries = {
@@ -54,7 +54,7 @@ module "eks" {
       min_size       = var.min_size
       desired_size   = var.desired_size
       max_size       = var.max_size
-      iam_role_name  = "${var.name}-nodes"   # must start with finapp- (finapp-iam policy)
+      iam_role_name  = "${var.name}-nodes" # must start with finapp- (finapp-iam policy)
     }
   }
 }
@@ -95,8 +95,8 @@ resource "aws_iam_role_policy_attachment" "lbc" {
   policy_arn = aws_iam_policy.lbc.arn
 }
 
-output "cluster_name"           { value = module.eks.cluster_name }
+output "cluster_name" { value = module.eks.cluster_name }
 output "node_security_group_id" { value = module.eks.node_security_group_id }
-output "oidc_provider_arn"      { value = module.eks.oidc_provider_arn }
-output "oidc_provider"          { value = module.eks.oidc_provider }   # issuer without https://
-output "lbc_role_arn"           { value = aws_iam_role.lbc.arn }
+output "oidc_provider_arn" { value = module.eks.oidc_provider_arn }
+output "oidc_provider" { value = module.eks.oidc_provider } # issuer without https://
+output "lbc_role_arn" { value = aws_iam_role.lbc.arn }

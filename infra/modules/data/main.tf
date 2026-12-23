@@ -1,12 +1,12 @@
-variable "name"                   { type = string }
-variable "vpc_id"                 { type = string }
-variable "db_subnet_group_name"   { type = string }
+variable "name" { type = string }
+variable "vpc_id" { type = string }
+variable "db_subnet_group_name" { type = string }
 variable "node_security_group_id" { type = string }
-variable "oidc_provider_arn"      { type = string }
-variable "oidc_provider"          { type = string }
-variable "instance_class"         { type = string }
-variable "deletion_protection"    { type = bool }
-variable "backup_retention_days"  { type = number }
+variable "oidc_provider_arn" { type = string }
+variable "oidc_provider" { type = string }
+variable "instance_class" { type = string }
+variable "deletion_protection" { type = bool }
+variable "backup_retention_days" { type = number }
 
 resource "aws_security_group" "rds" {
   name   = "${var.name}-rds"
@@ -39,12 +39,12 @@ resource "aws_db_instance" "db" {
   storage_encrypted           = true
   db_name                     = "finapp"
   username                    = "finapp_admin"
-  manage_master_user_password = true    # RDS keeps the admin password in Secrets Manager
+  manage_master_user_password = true # RDS keeps the admin password in Secrets Manager
   db_subnet_group_name        = var.db_subnet_group_name
   vpc_security_group_ids      = [aws_security_group.rds.id]
   parameter_group_name        = aws_db_parameter_group.pg.name
   publicly_accessible         = false
-  multi_az                    = false   # production would use true (doubles the cost)
+  multi_az                    = false # production would use true (doubles the cost)
   backup_retention_period     = var.backup_retention_days
   deletion_protection         = var.deletion_protection
   skip_final_snapshot         = true
@@ -62,7 +62,7 @@ resource "random_password" "jwt" {
 
 resource "aws_secretsmanager_secret" "app_db" {
   name                    = "${var.name}/app-db"
-  recovery_window_in_days = 0   # allows immediate re-creation after a teardown
+  recovery_window_in_days = 0 # allows immediate re-creation after a teardown
 }
 
 resource "aws_secretsmanager_secret_version" "app_db" {
@@ -132,9 +132,9 @@ resource "aws_iam_role_policy" "migrator" {
   }] })
 }
 
-output "db_host"           { value = aws_db_instance.db.address }
+output "db_host" { value = aws_db_instance.db.address }
 output "master_secret_arn" { value = aws_db_instance.db.master_user_secret[0].secret_arn }
-output "app_secret_arn"    { value = aws_secretsmanager_secret.app_db.arn }
-output "jwt_secret_arn"    { value = aws_secretsmanager_secret.jwt.arn }
-output "api_role_arn"      { value = aws_iam_role.api.arn }
+output "app_secret_arn" { value = aws_secretsmanager_secret.app_db.arn }
+output "jwt_secret_arn" { value = aws_secretsmanager_secret.jwt.arn }
+output "api_role_arn" { value = aws_iam_role.api.arn }
 output "migrator_role_arn" { value = aws_iam_role.migrator.arn }

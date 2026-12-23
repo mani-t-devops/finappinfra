@@ -4,7 +4,7 @@ terraform {
     aws = { source = "hashicorp/aws", version = ">= 6.59, < 7.0" }
   }
   backend "s3" {
-    bucket       = "tfstate-<ACCOUNT_ID>-use2"
+    bucket       = "tfstate-371818807296-use2"
     key          = "global/terraform.tfstate"
     region       = "us-east-2"
     encrypt      = true
