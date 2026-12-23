@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinApp</title>
+</head>
+<body>
+  <h1>FinApp</h1>
+  <section id="auth">
+    <input id="email" type="email" placeholder="email" autocomplete="username">
+    <input id="password" type="password" placeholder="password (12+ characters)" autocomplete="current-password">
+    <button id="register">Register</button>
+    <button id="login">Log in</button>
+  </section>
+  <section id="app" hidden>
+    <p id="summary"></p>
+    <form id="add">
+      <input id="amount" type="number" step="0.01" placeholder="amount in ₹ (minus = expense)" required>
+      <input id="category" placeholder="category" maxlength="40" required>
+      <input id="note" placeholder="note" maxlength="200">
+      <input id="date" type="date" required>
+      <button>Add</button>
+    </form>
+    <ul id="list"></ul>
+  </section>
+  <p id="msg" role="status"></p>
+  <script src="app.js"></script>
+</body>
+</html>

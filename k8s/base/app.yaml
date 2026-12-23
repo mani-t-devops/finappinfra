@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: finance-api
+  namespace: finapp
+  annotations:
+    eks.amazonaws.com/role-arn: ROLE_ARN_API      # IRSA: this pod may read only its two secrets
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finance-api
+  namespace: finapp
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: finance-api }
+  template:
+    metadata:
+      labels: { app: finance-api }
+    spec:
+      serviceAccountName: finance-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: { app: finance-api }
+      containers:
+      - name: api
+        image: IMAGE_API
+        ports: [{ containerPort: 8080 }]
+        envFrom: [{ configMapRef: { name: finapp-config } }]
+        readinessProbe:
+          httpGet: { path: /api/readyz, port: 8080 }
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: { path: /api/healthz, port: 8080 }
+          periodSeconds: 20
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { memory: 128Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: finance-api
+  namespace: finapp
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /api/healthz
+spec:
+  selector: { app: finance-api }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: finance-web
+  namespace: finapp
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finance-web
+  namespace: finapp
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: finance-web }
+  template:
+    metadata:
+      labels: { app: finance-web }
+    spec:
+      serviceAccountName: finance-web
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+      - name: web
+        image: IMAGE_WEB
+        ports: [{ containerPort: 8080 }]
+        readinessProbe:
+          httpGet: { path: /, port: 8080 }
+        livenessProbe:
+          httpGet: { path: /, port: 8080 }
+          periodSeconds: 20
+        resources:
+          requests: { cpu: 20m, memory: 32Mi }
+          limits: { memory: 64Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+        volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+      volumes:
+      - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: finance-web
+  namespace: finapp
+spec:
+  selector: { app: finance-web }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: finapp
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-alb
+  namespace: finapp
+spec:
+  podSelector:
+    matchExpressions:
+    - { key: app, operator: In, values: [finance-web, finance-api] }
+  policyTypes: [Ingress]
+  ingress:
+  - from: [{ ipBlock: { cidr: 10.0.0.0/23 } }]    # replaced per environment by the overlay
+    ports: [{ port: 8080, protocol: TCP }]

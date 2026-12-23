@@ -1,0 +1,18 @@
+pipeline {
+  agent { label 'terraform' }
+  parameters {
+    choice(name: 'ENV', choices: ['dev', 'preprod', 'prod'], description: 'Environment to destroy')
+  }
+  options { timestamps() }
+  stages {
+    stage('Confirm') {
+      steps {
+        input message: "Destroy ${params.ENV}? Its cluster, database and data will be deleted.",
+              ok: 'Destroy', submitter: 'admin'
+      }
+    }
+    stage('Destroy') {
+      steps { sh "bash scripts/teardown.sh ${params.ENV}" }
+    }
+  }
+}

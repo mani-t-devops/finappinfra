@@ -1,0 +1,116 @@
+// Branch → environment
+def envFor(String branch) {
+  if (branch == 'develop') return 'dev'
+  if (branch == 'staging') return 'preprod'
+  if (branch == 'master')  return 'prod'
+  return ''
+}
+
+pipeline {
+  agent { label 'terraform' }               // every stage runs on tf-agent
+  options {
+    disableConcurrentBuilds()
+    timestamps()
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+  }
+  environment {
+    TF_IN_AUTOMATION = 'true'
+    AWS_REGION       = 'us-east-2'
+    TRIVY            = 'aquasec/trivy:<PINNED_VERSION>'   // pin a version you have checked
+  }
+
+  stages {
+    stage('Resolve environment') {
+      steps {
+        script {
+          def isPR = env.CHANGE_ID != null
+          env.TARGET_ENV = envFor(isPR ? env.CHANGE_TARGET : env.BRANCH_NAME)
+          env.DEPLOY = (!isPR && env.TARGET_ENV) ? 'true' : 'false'
+
+          // Promotion order: feature → develop → staging → master, nothing skips a step
+          if (isPR && env.CHANGE_TARGET == 'staging' && env.CHANGE_BRANCH != 'develop') {
+            error "PRs into staging must come from develop, not ${env.CHANGE_BRANCH}"
+          }
+          if (isPR && env.CHANGE_TARGET == 'master' && env.CHANGE_BRANCH != 'staging') {
+            error "PRs into master must come from staging, not ${env.CHANGE_BRANCH}"
+          }
+
+          // Image tag = Git hash of app/, identical on every branch for the same code
+          env.TAG = sh(script: 'git rev-parse --short=12 HEAD:app', returnStdout: true).trim()
+          env.REGISTRY = sh(script: 'aws sts get-caller-identity --query Account --output text',
+                            returnStdout: true).trim() + '.dkr.ecr.us-east-2.amazonaws.com'
+          echo "Environment: ${env.TARGET_ENV ?: 'none'} | apply and deploy: ${env.DEPLOY} | image: ${env.TAG}"
+        }
+      }
+    }
+
+    stage('Terraform plan') {
+      when { expression { return env.TARGET_ENV != '' } }
+      steps {
+        sh 'terraform fmt -check -recursive infra'
+        dir('infra/global') {
+          sh 'terraform init -input=false && terraform plan -input=false -out=tfplan'
+        }
+        dir("infra/envs/${env.TARGET_ENV}") {
+          sh '''
+            terraform init -input=false
+            terraform validate
+            terraform plan -input=false -out=tfplan
+            terraform show -no-color tfplan > plan.txt
+          '''
+        }
+        archiveArtifacts artifacts: "infra/envs/${env.TARGET_ENV}/plan.txt"
+      }
+    }
+
+    stage('Build, test, scan') {
+      steps {
+        sh '''
+          if aws ecr describe-images --repository-name finapp/finance-api --image-ids imageTag=$TAG >/dev/null 2>&1 &&
+             aws ecr describe-images --repository-name finapp/finance-web --image-ids imageTag=$TAG >/dev/null 2>&1; then
+            echo "Images $TAG were already built, scanned and pushed: promoting them unchanged"
+            exit 0
+          fi
+          docker build -t finance-api:$TAG app/api      # also runs go vet and go test
+          docker build -t finance-web:$TAG app/web
+          for img in finance-api finance-web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $TRIVY \
+              image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $img:$TAG
+          done
+        '''
+      }
+    }
+
+    stage('Apply infrastructure') {           // only after the PR was approved and merged
+      when { expression { return env.DEPLOY == 'true' } }
+      steps {
+        dir('infra/global') { sh 'terraform apply -input=false tfplan' }
+        dir("infra/envs/${env.TARGET_ENV}") { sh 'terraform apply -input=false tfplan' }
+      }
+    }
+
+    stage('Push images') {
+      when { expression { return env.DEPLOY == 'true' } }
+      steps {
+        sh '''
+          aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
+          for img in finance-api finance-web; do
+            if ! aws ecr describe-images --repository-name finapp/$img --image-ids imageTag=$TAG >/dev/null 2>&1; then
+              docker tag $img:$TAG $REGISTRY/finapp/$img:$TAG
+              docker push $REGISTRY/finapp/$img:$TAG
+            fi
+          done
+        '''
+      }
+    }
+
+    stage('Deploy') {
+      when { expression { return env.DEPLOY == 'true' } }
+      steps { sh 'bash scripts/deploy.sh $TARGET_ENV $TAG' }
+    }
+  }
+
+  post {
+    always { sh 'docker image prune -f >/dev/null 2>&1 || true' }
+  }
+}

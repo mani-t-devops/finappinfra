@@ -1,0 +1,14 @@
+# infra/envs/dev/terraform.tfvars
+env                    = "dev"
+cidr                   = "10.10.0.0/16"
+kubernetes_version     = "1.35"
+node_instance_type     = "t3.small"
+node_capacity_type     = "SPOT"
+node_min               = 2
+node_desired           = 2
+node_max               = 3
+db_instance_class      = "db.t4g.micro"
+db_deletion_protection = false
+db_backup_days         = 1
+api_allowed_cidrs      = ["<AGENT_IP>/32", "<YOUR_IP>/32"]
+admin_role_arn         = "<ADMIN_ROLE_ARN>"
