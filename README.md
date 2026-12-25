@@ -97,3 +97,4 @@ Then follow the doc from Part 5 (ruleset) and Part 11 (Jenkins job and webhook).
 ## Cost
 
 EKS and the NAT gateway are not free. One environment costs about $0.22 an hour while it exists. Tear environments down at the end of each session with the `finapp-teardown` job or `scripts/teardown.sh <env>`.
+
