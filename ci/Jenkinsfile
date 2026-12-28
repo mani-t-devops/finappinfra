@@ -16,7 +16,7 @@ pipeline {
   environment {
     TF_IN_AUTOMATION = 'true'
     AWS_REGION       = 'us-east-2'
-    TRIVY            = 'aquasec/trivy:<PINNED_VERSION>'   // pin a version you have checked
+    TRIVY            = 'aquasec/trivy:0.72.0'   // pin a version you have checked
   }
 
   stages {
