@@ -27,7 +27,10 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
   --set-string 'serviceAccount.annotations.eks\.amazonaws\.com/role-arn'="$(o lbc_role_arn)" \
   --set region=us-east-2 \
   --set vpcId="$(o vpc_id)" \
+  --set keepTLSSecret=true \
   --wait
+kubectl -n kube-system rollout restart deployment aws-load-balancer-controller
+kubectl -n kube-system rollout status deployment aws-load-balancer-controller --timeout=180s
 
 # 4. Namespace and non-secret config (ARNs only; IAM decides who can read them)
 kubectl apply -f k8s/base/namespace.yaml
