@@ -1,6 +1,4 @@
-# Terraform
 .terraform/
-.terraform.lock.hcl.bak
 *.tfstate
 *.tfstate.*
 tfplan
@@ -12,12 +10,8 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
-
-# Go build output
-app/api/finance-api
-app/api/finapp
-
-# macOS / editors
 .DS_Store
 .vscode/
 .idea/
+app/api/finapp
+app/api/finance-api
