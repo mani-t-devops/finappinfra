@@ -20,4 +20,4 @@ patches:
   patch: |-
     - op: replace
       path: /metadata/annotations/alb.ingress.kubernetes.io~1inbound-cidrs
-      value: 49.37.196.95/32,3.14.204.242/32  # you, plus tf-agent for the smoke test
+      value: 223.178.85.129/32,3.14.204.242/32  # you, plus tf-agent for the smoke test
