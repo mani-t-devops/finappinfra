@@ -12,7 +12,7 @@ resource "aws_security_group" "rds" {
   name   = "${var.name}-rds"
   vpc_id = var.vpc_id
   ingress {
-    description     = "PostgreSQL from this environment's EKS nodes only"
+    description     = "PostgreSQL from this environment EKS nodes only"
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
@@ -24,8 +24,9 @@ resource "aws_db_parameter_group" "pg" {
   name   = "${var.name}-pg17"
   family = "postgres17"
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 }
 
