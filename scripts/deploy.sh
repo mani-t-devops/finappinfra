@@ -32,6 +32,18 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
 kubectl -n kube-system rollout restart deployment aws-load-balancer-controller
 kubectl -n kube-system rollout status deployment aws-load-balancer-controller --timeout=180s
 
+# 3b. Monitoring: Prometheus, Alertmanager, Grafana (cluster-internal only).
+#     Set MONITORING=false to skip it, e.g. for a quick redeploy.
+if [ "${MONITORING:-true}" = "true" ]; then
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+    --namespace monitoring --create-namespace \
+    -f k8s/monitoring/values.yaml \
+    --wait --timeout 10m
+  kubectl apply -f k8s/monitoring/finapp-monitoring.yaml
+fi
+
 # 4. Namespace and non-secret config (ARNs only; IAM decides who can read them)
 kubectl apply -f k8s/base/namespace.yaml
 kubectl -n finapp create configmap finapp-config \

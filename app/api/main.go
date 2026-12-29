@@ -78,7 +78,7 @@ func main() {
 	mux.HandleFunc("GET /api/summary", s.auth(s.summary))
 
 	srv := &http.Server{
-		Addr: ":8080", Handler: secure(mux),
+		Addr: ":8080", Handler: secure(instrument(mux)),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second,
 	}
@@ -88,6 +88,7 @@ func main() {
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
 	}()
+	go serveMetrics()
 	slog.Info("listening", "addr", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fatal(err)

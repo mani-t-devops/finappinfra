@@ -12,5 +12,5 @@ COPY --from=build /out/finance-api /finance-api
 COPY --from=build --chmod=0444 /out/global-bundle.pem /etc/ssl/rds/global-bundle.pem
 #COPY --from=build /out/global-bundle.pem /etc/ssl/rds/global-bundle.pem
 USER 65532:65532
-EXPOSE 8080
+EXPOSE 8080 9102
 ENTRYPOINT ["/finance-api"]
