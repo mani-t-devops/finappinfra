@@ -6,19 +6,19 @@ terraform {
   }
 }
 
-variable "env"                    { type = string }
-variable "cidr"                   { type = string }
-variable "kubernetes_version"     { type = string }
-variable "node_instance_type"     { type = string }
-variable "node_capacity_type"     { type = string }
-variable "node_min"               { type = number }
-variable "node_desired"           { type = number }
-variable "node_max"               { type = number }
-variable "db_instance_class"      { type = string }
+variable "env" { type = string }
+variable "cidr" { type = string }
+variable "kubernetes_version" { type = string }
+variable "node_instance_type" { type = string }
+variable "node_capacity_type" { type = string }
+variable "node_min" { type = number }
+variable "node_desired" { type = number }
+variable "node_max" { type = number }
+variable "db_instance_class" { type = string }
 variable "db_deletion_protection" { type = bool }
-variable "db_backup_days"         { type = number }
-variable "api_allowed_cidrs"      { type = list(string) }
-variable "admin_role_arn"         { type = string }
+variable "db_backup_days" { type = number }
+variable "api_allowed_cidrs" { type = list(string) }
+variable "admin_role_arn" { type = string }
 
 provider "aws" {
   region = "us-east-2"
@@ -63,12 +63,12 @@ module "data" {
   backup_retention_days  = var.db_backup_days
 }
 
-output "cluster_name"      { value = module.eks.cluster_name }
-output "vpc_id"            { value = module.network.vpc_id }
-output "lbc_role_arn"      { value = module.eks.lbc_role_arn }
-output "db_host"           { value = module.data.db_host }
+output "cluster_name" { value = module.eks.cluster_name }
+output "vpc_id" { value = module.network.vpc_id }
+output "lbc_role_arn" { value = module.eks.lbc_role_arn }
+output "db_host" { value = module.data.db_host }
 output "master_secret_arn" { value = module.data.master_secret_arn }
-output "app_secret_arn"    { value = module.data.app_secret_arn }
-output "jwt_secret_arn"    { value = module.data.jwt_secret_arn }
-output "api_role_arn"      { value = module.data.api_role_arn }
+output "app_secret_arn" { value = module.data.app_secret_arn }
+output "jwt_secret_arn" { value = module.data.jwt_secret_arn }
+output "api_role_arn" { value = module.data.api_role_arn }
 output "migrator_role_arn" { value = module.data.migrator_role_arn }

@@ -27,7 +27,22 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
   --set-string 'serviceAccount.annotations.eks\.amazonaws\.com/role-arn'="$(o lbc_role_arn)" \
   --set region=us-east-2 \
   --set vpcId="$(o vpc_id)" \
+  --set keepTLSSecret=true \
   --wait
+kubectl -n kube-system rollout restart deployment aws-load-balancer-controller
+kubectl -n kube-system rollout status deployment aws-load-balancer-controller --timeout=180s
+
+# 3b. Monitoring: Prometheus, Alertmanager, Grafana (cluster-internal only).
+#     Set MONITORING=false to skip it, e.g. for a quick redeploy.
+if [ "${MONITORING:-true}" = "true" ]; then
+  helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+  helm repo update >/dev/null
+  helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+    --namespace monitoring --create-namespace \
+    -f k8s/monitoring/values.yaml \
+    --wait --timeout 10m
+  kubectl apply -f k8s/monitoring/finapp-monitoring.yaml
+fi
 
 # 4. Namespace and non-secret config (ARNs only; IAM decides who can read them)
 kubectl apply -f k8s/base/namespace.yaml
@@ -51,6 +66,12 @@ kubectl kustomize "k8s/overlays/$ENV" \
   | kubectl apply -f -
 kubectl -n finapp rollout status deploy/finance-api --timeout=300s
 kubectl -n finapp rollout status deploy/finance-web --timeout=300s
+
+# 6b. Let this environment's monitoring server (if it has one) scrape the API's metrics port
+MON_IP="$(echo "$OUT" | jq -r '.monitoring_private_ip.value // empty')"
+if [ -n "$MON_IP" ]; then
+  sed "s|MONITORING_IP|$MON_IP|" k8s/monitoring/allow-monitoring-server.yaml | kubectl apply -f -
+fi
 
 # 7. Smoke test through the real ALB (the overlay allows tf-agent's IP)
 for _ in $(seq 1 40); do

@@ -16,7 +16,7 @@ pipeline {
   environment {
     TF_IN_AUTOMATION = 'true'
     AWS_REGION       = 'us-east-2'
-    TRIVY            = 'aquasec/trivy:<PINNED_VERSION>'   // pin a version you have checked
+    TRIVY            = 'aquasec/trivy:0.72.0'   // pin a version you have checked
   }
 
   stages {
@@ -71,8 +71,8 @@ pipeline {
             echo "Images $TAG were already built, scanned and pushed: promoting them unchanged"
             exit 0
           fi
-          docker build -t finance-api:$TAG app/api      # also runs go vet and go test
-          docker build -t finance-web:$TAG app/web
+          docker build --pull -t finance-api:$TAG app/api      # also runs go vet and go test
+          docker build --pull -t finance-web:$TAG app/web
           for img in finance-api finance-web; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $TRIVY \
               image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $img:$TAG

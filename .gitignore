@@ -5,5 +5,13 @@ tfplan
 *.tfplan
 plan.txt
 crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
 .DS_Store
+.vscode/
+.idea/
 app/api/finapp
+app/api/finance-api
