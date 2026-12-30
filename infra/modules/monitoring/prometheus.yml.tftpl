@@ -1,0 +1,48 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files: [/etc/prometheus/rules.yml]
+
+scrape_configs:
+- job_name: prometheus
+  static_configs:
+  - targets: ['127.0.0.1:9090']
+
+# FinApp API pods, port 9102
+- job_name: finance-api
+  kubernetes_sd_configs:
+  - &k8s
+    role: pod
+    api_server: ${api_server}
+    authorization: { credentials_file: /etc/prometheus/eks/token }
+    tls_config: { ca_file: /etc/prometheus/eks/ca.crt }
+    namespaces: { names: [finapp] }
+  relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_name]
+    regex: finance-api;metrics
+    action: keep
+  - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+  - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+
+# Deployment, replica and restart metrics
+- job_name: kube-state-metrics
+  honor_labels: true
+  kubernetes_sd_configs:
+  - <<: *k8s
+    namespaces: { names: [monitoring] }
+  relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+    regex: kube-state-metrics;8080
+    action: keep
+
+# CPU, memory and disk of the EKS nodes
+- job_name: node-exporter
+  kubernetes_sd_configs:
+  - <<: *k8s
+    namespaces: { names: [monitoring] }
+  relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+    regex: prometheus-node-exporter;9100
+    action: keep
+  - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
