@@ -1,5 +1,6 @@
 # One small EC2 server running Prometheus and Grafana for a FinApp environment.
-# It sits in a private subnet with no inbound rules: reach it with Session Manager.
+# Grafana (port 3000) is open only to allowed_cidrs. Prometheus has no login, so it
+# listens on localhost only and is used through Grafana.
 # Prometheus finds the FinApp pods through the EKS API and scrapes their pod IPs directly.
 
 data "aws_region" "current" {}
@@ -42,8 +43,18 @@ locals {
 
 resource "aws_security_group" "monitoring" {
   name        = local.name
-  description = "Prometheus and Grafana server: no inbound"
+  description = "Prometheus and Grafana server: no inbound" # changing this text would replace the group
   vpc_id      = var.vpc_id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "grafana" {
+  for_each          = toset(var.allowed_cidrs)
+  security_group_id = aws_security_group.monitoring.id
+  description       = "Grafana UI"
+  ip_protocol       = "tcp"
+  from_port         = 3000
+  to_port           = 3000
+  cidr_ipv4         = each.value
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
@@ -118,6 +129,7 @@ resource "aws_eks_access_policy_association" "monitoring" {
 resource "random_password" "grafana" {
   length  = 24
   special = false
+  keepers = { version = "2" } # change this to generate a new password (rebuild the server too)
 }
 
 resource "aws_ssm_parameter" "grafana" {
@@ -132,6 +144,7 @@ resource "aws_instance" "monitoring" {
   ami                         = data.aws_ssm_parameter.al2023.insecure_value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
+  associate_public_ip_address = true
   vpc_security_group_ids      = [aws_security_group.monitoring.id]
   iam_instance_profile        = aws_iam_instance_profile.monitoring.name
   user_data_base64            = base64gzip(local.user_data)

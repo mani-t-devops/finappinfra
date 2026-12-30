@@ -68,7 +68,8 @@ module "monitoring" {
   source                    = "../../modules/monitoring"
   name                      = local.name
   vpc_id                    = module.network.vpc_id
-  subnet_id                 = module.network.private_subnets[0]
+  subnet_id                 = module.network.public_subnets[0]
+  allowed_cidrs             = var.api_allowed_cidrs
   cluster_name              = module.eks.cluster_name
   cluster_endpoint          = module.eks.cluster_endpoint
   cluster_ca                = module.eks.cluster_ca
@@ -85,6 +86,7 @@ output "app_secret_arn" { value = module.data.app_secret_arn }
 output "jwt_secret_arn" { value = module.data.jwt_secret_arn }
 output "api_role_arn" { value = module.data.api_role_arn }
 output "migrator_role_arn" { value = module.data.migrator_role_arn }
+output "grafana_url" { value = module.monitoring.grafana_url }
 output "monitoring_instance_id" { value = module.monitoring.instance_id }
 output "monitoring_private_ip" { value = module.monitoring.private_ip }
 output "grafana_password_parameter" { value = module.monitoring.password_parameter }
