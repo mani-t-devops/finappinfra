@@ -10,5 +10,5 @@ node_max               = 3
 db_instance_class      = "db.t4g.micro"
 db_deletion_protection = false
 db_backup_days         = 1
-api_allowed_cidrs      = ["3.14.204.242/32", "49.37.197.159/32"]
+api_allowed_cidrs      = ["3.14.204.242/32", "49.37.196.56/32"]
 admin_role_arn         = "arn:aws:iam::371818807296:user/mani"
