@@ -63,6 +63,19 @@ module "data" {
   backup_retention_days  = var.db_backup_days
 }
 
+# Prometheus + Grafana on a free tier eligible EC2 server
+module "monitoring" {
+  source                    = "../../modules/monitoring"
+  name                      = local.name
+  vpc_id                    = module.network.vpc_id
+  subnet_id                 = module.network.private_subnets[0]
+  cluster_name              = module.eks.cluster_name
+  cluster_endpoint          = module.eks.cluster_endpoint
+  cluster_ca                = module.eks.cluster_ca
+  cluster_security_group_id = module.eks.cluster_security_group_id
+  node_security_group_id    = module.eks.node_security_group_id
+}
+
 output "cluster_name" { value = module.eks.cluster_name }
 output "vpc_id" { value = module.network.vpc_id }
 output "lbc_role_arn" { value = module.eks.lbc_role_arn }
@@ -72,3 +85,6 @@ output "app_secret_arn" { value = module.data.app_secret_arn }
 output "jwt_secret_arn" { value = module.data.jwt_secret_arn }
 output "api_role_arn" { value = module.data.api_role_arn }
 output "migrator_role_arn" { value = module.data.migrator_role_arn }
+output "monitoring_instance_id" { value = module.monitoring.instance_id }
+output "monitoring_private_ip" { value = module.monitoring.private_ip }
+output "grafana_password_parameter" { value = module.monitoring.password_parameter }

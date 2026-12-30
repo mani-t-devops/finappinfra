@@ -1,0 +1,14 @@
+# The finapp namespace denies inbound traffic by default. This lets the EC2 monitoring
+# server reach the API's metrics port. scripts/deploy.sh fills in MONITORING_IP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-monitoring-server
+  namespace: finapp
+spec:
+  podSelector:
+    matchLabels: { app: finance-api }
+  policyTypes: [Ingress]
+  ingress:
+  - from: [{ ipBlock: { cidr: MONITORING_IP/32 } }]
+    ports: [{ port: 9102, protocol: TCP }]

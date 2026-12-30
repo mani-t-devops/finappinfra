@@ -67,6 +67,12 @@ kubectl kustomize "k8s/overlays/$ENV" \
 kubectl -n finapp rollout status deploy/finance-api --timeout=300s
 kubectl -n finapp rollout status deploy/finance-web --timeout=300s
 
+# 6b. Let this environment's monitoring server (if it has one) scrape the API's metrics port
+MON_IP="$(echo "$OUT" | jq -r '.monitoring_private_ip.value // empty')"
+if [ -n "$MON_IP" ]; then
+  sed "s|MONITORING_IP|$MON_IP|" k8s/monitoring/allow-monitoring-server.yaml | kubectl apply -f -
+fi
+
 # 7. Smoke test through the real ALB (the overlay allows tf-agent's IP)
 for _ in $(seq 1 40); do
   HOST=$(kubectl -n finapp get ingress finapp -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')

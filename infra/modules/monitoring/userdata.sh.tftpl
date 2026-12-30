@@ -1,0 +1,109 @@
+#!/bin/bash
+# Runs once at first boot. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+
+retry() { for _ in $(seq 1 30); do "$@" && return 0; sleep 10; done; return 1; }
+
+# Swap, so a memory spike slows the server down instead of killing Prometheus
+dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none
+chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+retry dnf install -y docker
+systemctl enable --now docker
+
+B=/opt/monitoring
+mkdir -p $B/prometheus/eks $B/grafana/datasources $B/grafana/dashboards $B/grafana/json
+echo '${prometheus_b64}' | base64 -d > $B/prometheus/prometheus.yml
+echo '${rules_b64}'      | base64 -d > $B/prometheus/rules.yml
+echo '${cluster_ca}'     | base64 -d > $B/prometheus/eks/ca.crt
+echo '${dashboard_b64}'  | base64 -d > $B/grafana/json/finapp.json
+
+cat > $B/grafana/datasources/prometheus.yml <<'EOF'
+apiVersion: 1
+datasources:
+- name: Prometheus
+  type: prometheus
+  access: proxy
+  url: http://127.0.0.1:9090
+  isDefault: true
+EOF
+
+cat > $B/grafana/dashboards/finapp.yml <<'EOF'
+apiVersion: 1
+providers:
+- name: finapp
+  type: file
+  options: { path: /var/lib/grafana-dashboards }
+EOF
+
+# EKS tokens last 15 minutes: a timer writes a new one every 5
+cat > /usr/local/bin/eks-token <<'EOF'
+#!/bin/bash
+set -euo pipefail
+D=/opt/monitoring/prometheus/eks
+aws eks get-token --cluster-name ${cluster_name} --region ${region} \
+  --query status.token --output text | tr -d '\n' > $D/.token
+[ -s $D/.token ]
+chown 65534 $D/.token && chmod 400 $D/.token
+mv $D/.token $D/token
+EOF
+chmod 755 /usr/local/bin/eks-token
+
+cat > /etc/systemd/system/eks-token.service <<'EOF'
+[Unit]
+Description=Refresh the EKS token Prometheus uses
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/eks-token
+EOF
+cat > /etc/systemd/system/eks-token.timer <<'EOF'
+[Unit]
+Description=Refresh the EKS token every 5 minutes
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=5min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+retry systemctl start eks-token.service
+systemctl enable --now eks-token.timer
+
+# Grafana password: from Parameter Store to a file only the Grafana user can read
+set +x
+get_password() {
+  aws ssm get-parameter --name ${password_parameter} --with-decryption --region ${region} \
+    --query Parameter.Value --output text > $B/grafana/password
+}
+(umask 077; retry get_password)
+printf '%s' "$(cat $B/grafana/password)" > $B/grafana/password
+chown 472 $B/grafana/password
+set -x
+
+# Both listen on 127.0.0.1 only, which is where Session Manager port forwarding connects
+retry docker pull ${prometheus_image}
+retry docker pull ${grafana_image}
+
+docker run -d --name prometheus --restart always --network host \
+  -v $B/prometheus:/etc/prometheus:ro -v prometheus-data:/prometheus \
+  ${prometheus_image} \
+  --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/prometheus \
+  --storage.tsdb.retention.time=${retention} \
+  --storage.tsdb.retention.size=5GB \
+  --web.listen-address=127.0.0.1:9090
+
+docker run -d --name grafana --restart always --network host \
+  -v $B/grafana/password:/run/secrets/grafana:ro \
+  -v $B/grafana/datasources:/etc/grafana/provisioning/datasources:ro \
+  -v $B/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro \
+  -v $B/grafana/json:/var/lib/grafana-dashboards:ro \
+  -v grafana-data:/var/lib/grafana \
+  -e GF_SERVER_HTTP_ADDR=127.0.0.1 \
+  -e GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana \
+  -e GF_USERS_ALLOW_SIGN_UP=false \
+  ${grafana_image}
