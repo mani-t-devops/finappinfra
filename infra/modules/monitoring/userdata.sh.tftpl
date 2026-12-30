@@ -84,7 +84,7 @@ printf '%s' "$(cat $B/grafana/password)" > $B/grafana/password
 chown 472 $B/grafana/password
 set -x
 
-# Both listen on 127.0.0.1 only, which is where Session Manager port forwarding connects
+# Prometheus listens on 127.0.0.1 only; Grafana on port 3000, limited by the security group
 retry docker pull ${prometheus_image}
 retry docker pull ${grafana_image}
 
@@ -103,7 +103,6 @@ docker run -d --name grafana --restart always --network host \
   -v $B/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro \
   -v $B/grafana/json:/var/lib/grafana-dashboards:ro \
   -v grafana-data:/var/lib/grafana \
-  -e GF_SERVER_HTTP_ADDR=127.0.0.1 \
   -e GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana \
   -e GF_USERS_ALLOW_SIGN_UP=false \
   ${grafana_image}

@@ -6,8 +6,18 @@ variable "name" {
 variable "vpc_id" { type = string }
 
 variable "subnet_id" {
-  description = "Private subnet with a NAT route"
+  description = "Public subnet"
   type        = string
+}
+
+variable "allowed_cidrs" {
+  description = "Public IPs that may open Grafana"
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for c in var.allowed_cidrs : can(cidrhost(c, 0)) && !endswith(c, "/0")])
+    error_message = "Use specific addresses such as 198.51.100.7/32, never 0.0.0.0/0."
+  }
 }
 
 variable "cluster_name" { type = string }
